@@ -27,6 +27,10 @@ def test_prompt_steers_selection(tmp_path: Path):
     assert plan.snippets
     paths = " ".join(s.path for s in plan.snippets)
     assert "orm" in paths
+    blob = "\n".join(s.code or "" for s in plan.snippets)
+    assert "def create" in blob
+    assert "def write" in blob
+    assert all("Answers «" not in (s.caption or "") for s in plan.snippets)
 
 
 def test_execute_pack(tmp_path: Path):

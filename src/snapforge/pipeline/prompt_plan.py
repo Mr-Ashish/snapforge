@@ -20,62 +20,42 @@ from snapforge.pipeline.scan import (
     iter_source_files,
     workspace_summary,
 )
+from snapforge.pipeline.symbols import (
+    caption_for,
+    content_symbol_boost,
+    extract_intent_terms,
+    pick_best_window,
+)
 
 
-def _score_against_prompt(path: Path, root: Path, tokens: list[str]) -> float:
+def _path_score(path: Path, root: Path, tokens: list[str]) -> float:
     rel = path.relative_to(root).as_posix().lower()
     score = 0.0
     for t in tokens:
         if t in rel:
-            score += 12
+            score += 10
         if t in path.stem.lower():
             score += 8
-    # small base preference for core-ish names
-    for kw in ("model", "http", "api", "orm", "cli", "loading", "registry", "field"):
+    # Core layout priors (monorepo-friendly)
+    for kw, w in (
+        ("/orm/", 18),
+        ("/http", 14),
+        ("/api/", 10),
+        ("/cli/", 6),
+        ("/modules/", 6),
+        ("/service/", 6),
+    ):
         if kw in rel:
-            score += 2
-    if "/test" in rel or rel.startswith("test"):
-        score -= 12
+            score += w
+    # Noise (segment-aware — do not match pytest tmp dir names)
+    parts = set(path.parts)
+    if parts & {"tests", "test"} or path.name.startswith("test_"):
+        score -= 25
+    if "paperformat" in rel or "i18n" in rel or "/static/" in rel:
+        score -= 30
+    if rel.count("/") > 6:
+        score -= 3
     return score
-
-
-def _tokenize_prompt(user_prompt: str) -> list[str]:
-    stop = {
-        "the",
-        "a",
-        "an",
-        "and",
-        "or",
-        "for",
-        "to",
-        "of",
-        "in",
-        "on",
-        "with",
-        "from",
-        "how",
-        "what",
-        "why",
-        "this",
-        "that",
-        "create",
-        "make",
-        "show",
-        "explain",
-        "about",
-        "using",
-        "please",
-        "deck",
-        "slides",
-        "cards",
-        "social",
-        "presentation",
-        "code",
-        "repo",
-        "repository",
-    }
-    raw = re.findall(r"[a-zA-Z_][a-zA-Z0-9_]{2,}", user_prompt.lower())
-    return [t for t in raw if t not in stop][:24]
 
 
 def plan_from_user_prompt(
@@ -87,95 +67,210 @@ def plan_from_user_prompt(
     repo: str | None = None,
 ) -> Plan:
     """
-    Deterministic, offline planner steered by user prompt keywords.
-    Used when Hermes/OpenRouter is unavailable or as fallback.
+    Deterministic, offline planner steered by user prompt intent terms.
+    Symbol-first windows; content-aware ranking.
     """
     root = root.resolve()
-    tokens = _tokenize_prompt(user_prompt)
+    tokens = extract_intent_terms(user_prompt)
     files = iter_source_files(root)
-    if tokens:
-        ranked = sorted(
-            files,
-            key=lambda p: _score_against_prompt(p, root, tokens),
-            reverse=True,
-        )
-        # if nothing scores, fall back to generic deterministic
-        if ranked and _score_against_prompt(ranked[0], root, tokens) <= 0:
-            base = build_deterministic_plan(
-                root, repo=repo, theme=theme, max_snippets=max_snippets
-            )
-            base.repo = repo or base.repo
-            return _attach_prompt(base, user_prompt)
-    else:
+    repo_name = repo or detect_repo_name(root)
+
+    if not tokens:
         base = build_deterministic_plan(
-            root, repo=repo, theme=theme, max_snippets=max_snippets
+            root, repo=repo_name, theme=theme, max_snippets=max_snippets
         )
         return _attach_prompt(base, user_prompt)
 
-    repo_name = repo or detect_repo_name(root)
-    snippets: list[Snippet] = []
-    seen: set[str] = set()
-    for path in ranked:
-        if len(snippets) >= max_snippets:
-            break
+    # Score path cheaply first, then content-boost top candidates
+    prelim = sorted(files, key=lambda p: _path_score(p, root, tokens), reverse=True)
+    candidates = prelim[:80]  # cap content reads
+    scored: list[tuple[float, Path, str, list[str]]] = []
+    for path in candidates:
         rel = path.relative_to(root).as_posix()
-        if rel in seen:
-            continue
-        # Prefer positive prompt relevance; allow fill only if we have nothing yet
-        sc = _score_against_prompt(path, root, tokens) if tokens else 1
-        if tokens and sc <= 0 and len(snippets) >= max(2, max_snippets // 2):
-            break
-        if tokens and sc <= 0 and len(snippets) > 0:
-            # skip pure noise once we have some matches
-            continue
         try:
-            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if len(lines) < 5:
+        if len(text) < 40:
             continue
-        # bias window toward lines matching tokens
-        center = 0
-        for i, line in enumerate(lines):
-            low = line.lower()
-            if any(t in low for t in tokens):
-                center = i
-                break
-        else:
-            for i, line in enumerate(lines):
-                if re.match(r"^\s*(def |class |async def |function |fn |func )", line):
-                    center = i
-                    break
-        window = 28
-        start = max(0, center - window // 2)
-        end = min(len(lines), start + window)
-        start = max(0, end - window)
-        start_l, end_l = start + 1, end
-        code = "\n".join(lines[start:end])
+        sc = _path_score(path, root, tokens) + content_symbol_boost(text, tokens)
+        # token hits in content (bounded)
+        low = text[:80_000].lower()
+        for t in tokens:
+            if t in low:
+                sc += 3
+        scored.append((sc, path, text, text.splitlines()))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    if not scored or scored[0][0] <= 0:
+        base = build_deterministic_plan(
+            root, repo=repo_name, theme=theme, max_snippets=max_snippets
+        )
+        return _attach_prompt(base, user_prompt)
+
+    snippets: list[Snippet] = []
+    seen_paths: set[str] = set()
+    seen_symbols: set[str] = set()
+    stem_counts: dict[str, int] = {}
+
+    for sc, path, _text, lines in scored:
+        if len(snippets) >= max_snippets:
+            break
+        if sc <= 0 and len(snippets) >= 2:
+            break
+        rel = path.relative_to(root).as_posix()
+        if rel in seen_paths:
+            continue
+        # diversify basenames (avoid 4× models.py noise)
+        stem = path.stem.lower()
+        if stem_counts.get(stem, 0) >= 2:
+            continue
+
+        start_l, end_l, symbol = pick_best_window(lines, tokens, rel_path=rel)
+        sym_key = f"{rel}:{symbol}"
+        if symbol in seen_symbols and symbol not in {"snippet", "Model", "Controller"}:
+            # allow same symbol name only once across pack (create once, write once)
+            if symbol.lower() in {"create", "write", "dispatch", "unlink"}:
+                continue
+        code = "\n".join(lines[start_l - 1 : end_l])
+        if not code.strip():
+            continue
+
         lang = LANG_BY_EXT.get(path.suffix.lower(), "text")
-        sid = re.sub(r"[^a-z0-9]+", "-", path.stem.lower()).strip("-")[:40] or f"s{len(snippets)}"
+        sid = re.sub(r"[^a-z0-9]+", "-", f"{stem}-{symbol}".lower()).strip("-")[:48]
+        if not sid:
+            sid = f"s{len(snippets)+1}"
         base_id = sid
         n = 2
         while any(s.id == sid for s in snippets):
             sid = f"{base_id}-{n}"
             n += 1
-        matched = [t for t in tokens if t in rel.lower() or t in code.lower()][:5]
-        why = ", ".join(matched) if matched else "core surface"
+
+        title = f"{symbol} · {path.name}:{start_l}-{end_l}"
+        cap = caption_for(symbol, rel, lines, start_l, end_l, user_prompt)
         snippets.append(
             Snippet(
                 id=sid,
                 path=rel,
                 start_line=start_l,
                 end_line=end_l,
-                title=f"{path.name}:{start_l}-{end_l}",
-                caption=f"Answers «{user_prompt[:80]}» — focus: {why}",
+                title=title,
+                caption=cap,
                 language=lang,
                 kind="explain",
                 code=code,
             )
         )
-        seen.add(rel)
+        seen_paths.add(rel)
+        seen_symbols.add(symbol)
+        stem_counts[stem] = stem_counts.get(stem, 0) + 1
 
+    # Ensure create+write both present when prompt asks — second pass on orm models
+    _ensure_crud_coverage(root, snippets, tokens, user_prompt, max_snippets)
+
+    slides = build_slides(repo_name, user_prompt, snippets)
+    return Plan(
+        repo=repo_name,
+        theme=theme,
+        snippets=snippets,
+        slides=slides,
+        user_prompt=user_prompt,
+    )
+
+
+def _ensure_crud_coverage(
+    root: Path,
+    snippets: list[Snippet],
+    tokens: list[str],
+    user_prompt: str,
+    max_snippets: int,
+) -> None:
+    """If prompt wants create/write, force those method bodies into the pack."""
+    from snapforge.pipeline.symbols import method_window
+
+    want = [v for v in ("create", "write") if v in tokens or v in user_prompt.lower()]
+    if not want:
+        return
+
+    def has_def(verb: str) -> bool:
+        return any(re.search(rf"^\s*def\s+{re.escape(verb)}\b", s.code or "", re.M) for s in snippets)
+
+    def find_def(verb: str) -> tuple[Path, int, list[str]] | None:
+        ranked: list[Path] = []
+        for p in root.rglob("*.py"):
+            # Skip test *modules* only — not pytest tmp paths like test_prompt_…
+            parts = set(p.parts)
+            if parts & {"tests", "test", "__pycache__"}:
+                continue
+            if p.name.startswith("test_") or p.name.endswith("_test.py"):
+                continue
+            if p.stat().st_size > 2_000_000:
+                continue
+            ranked.append(p)
+        # prefer orm / models / non-deep paths
+        ranked.sort(
+            key=lambda p: (
+                0 if "orm" in p.parts else 1,
+                0 if p.name in {"models.py", "orm.py", "model.py"} else 1,
+                len(p.parts),
+            )
+        )
+        for p in ranked:
+            try:
+                lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for i, ln in enumerate(lines):
+                if re.match(rf"^\s*def\s+{re.escape(verb)}\b", ln):
+                    return p, i, lines
+        return None
+
+    for verb in want:
+        if has_def(verb):
+            continue
+        found = find_def(verb)
+        if not found:
+            continue
+        core, line_i, lines = found
+        a, b = method_window(lines, line_i)
+        start_l, end_l = a + 1, b
+        code = "\n".join(lines[start_l - 1 : end_l])
+        if not code.strip():
+            continue
+        rel = core.relative_to(root).as_posix()
+        if len(snippets) >= max_snippets:
+            drop_i = next(
+                (
+                    i
+                    for i, s in enumerate(snippets)
+                    if "test" in s.path
+                    or "paperformat" in s.path
+                    or not any(v in (s.code or "") for v in want)
+                ),
+                len(snippets) - 1,
+            )
+            snippets.pop(drop_i)
+        sid = f"orm-{verb}"
+        n = 2
+        while any(s.id == sid for s in snippets):
+            sid = f"orm-{verb}-{n}"
+            n += 1
+        snippets.append(
+            Snippet(
+                id=sid,
+                path=rel,
+                start_line=start_l,
+                end_line=end_l,
+                title=f"{verb} · {core.name}:{start_l}-{end_l}",
+                caption=caption_for(verb, rel, lines, start_l, end_l, user_prompt),
+                language="python",
+                kind="explain",
+                code=code,
+            )
+        )
+
+
+def build_slides(repo_name: str, user_prompt: str, snippets: list[Snippet]) -> list[Slide]:
     slides = [
         Slide(
             title=f"Snapforge · {repo_name}",
@@ -187,11 +282,11 @@ def plan_from_user_prompt(
         ),
         Slide(
             title="What we'll cover",
-            bullets=[s.title for s in snippets[:6]] or ["No matches — broaden prompt"],
+            bullets=[s.title for s in snippets[:8]] or ["No matches — broaden prompt"],
             snippet_id=snippets[0].id if snippets else None,
         ),
     ]
-    for s in snippets[:6]:
+    for s in snippets:
         slides.append(
             Slide(
                 title=s.title,
@@ -209,25 +304,12 @@ def plan_from_user_prompt(
             ],
         )
     )
-    return Plan(
-        repo=repo_name,
-        theme=theme,
-        snippets=snippets,
-        slides=slides,
-        user_prompt=user_prompt,
-    )
+    return slides
 
 
 def _attach_prompt(plan: Plan, user_prompt: str) -> Plan:
     plan.user_prompt = user_prompt
-    # prepend prompt context slide
-    plan.slides.insert(
-        0,
-        Slide(
-            title="User intent",
-            bullets=[user_prompt[:200], f"{len(plan.snippets)} planned cards"],
-        ),
-    )
+    plan.slides = build_slides(plan.repo, user_prompt, plan.snippets)
     return plan
 
 
@@ -243,10 +325,7 @@ def llm_plan(
     timeout: int = 300,
     use_hermes: bool = True,
 ) -> Plan | None:
-    """
-    Ask Hermes (-z) or OpenRouter chat to produce a plan JSON for the user prompt.
-    Returns None on failure (caller should fallback).
-    """
+    """Ask Hermes (-z) or OpenRouter chat to produce a plan JSON."""
     api_key = os.environ.get("OPENROUTER_API_KEY", "")
     if not api_key:
         return None
@@ -263,13 +342,20 @@ def llm_plan(
         .replace("{{THEME}}", theme)
         .replace("{{CONTEXT}}", context)
     )
-    model = model or os.environ.get("SNAPFORGE_MODEL") or os.environ.get("OPENROUTER_MODEL") or "openai/gpt-4o-mini"
+    model = (
+        model
+        or os.environ.get("SNAPFORGE_MODEL")
+        or os.environ.get("OPENROUTER_MODEL")
+        or "openai/gpt-4o-mini"
+    )
 
     raw = ""
     if use_hermes:
         hermes = _which("hermes")
         if hermes:
-            raw = _hermes_z(hermes, prompt, root, agent_root, hermes_home, model, timeout, api_key)
+            raw = _hermes_z(
+                hermes, prompt, root, agent_root, hermes_home, model, timeout, api_key
+            )
     if not raw:
         raw = _openrouter_chat(prompt, model, api_key)
 
@@ -380,7 +466,8 @@ def _openrouter_chat(prompt: str, model: str, api_key: str) -> str:
                     "role": "system",
                     "content": (
                         "You are Snapforge. Reply with valid JSON only matching the "
-                        "requested schema. No markdown fences."
+                        "requested schema. Prefer real method bodies (def create, def write, "
+                        "dispatch) not license headers. No markdown fences."
                     ),
                 },
                 {"role": "user", "content": prompt},

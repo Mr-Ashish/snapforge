@@ -173,7 +173,9 @@ def _cmd_tools(_args: argparse.Namespace) -> int:
 
 
 def _cmd_e2e(args: argparse.Namespace) -> int:
-    """Build + hard-verify pack for a repo + prompt."""
+    """Build + hard-verify pack for a repo + prompt (file + quality gates)."""
+    import re
+
     if not _resolve_prompt(args):
         # default e2e prompt for odoo-style repos
         args.prompt = (
@@ -191,7 +193,30 @@ def _cmd_e2e(args: argparse.Namespace) -> int:
         return 1
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assets = manifest.get("assets") or []
-    checks = {
+    plan = manifest.get("plan") or {}
+    prompt = (
+        manifest.get("user_prompt")
+        or plan.get("user_prompt")
+        or _resolve_prompt(args)
+        or ""
+    ).lower()
+    # Join all snippet code for quality gates
+    codes = []
+    captions = []
+    sources = []
+    for sn in plan.get("snippets") or []:
+        codes.append(sn.get("code") or "")
+        captions.append(sn.get("caption") or "")
+        sources.append(sn.get("path") or "")
+    blob = "\n".join(codes)
+    cap_blob = "\n".join(captions)
+
+    def _has_def(name: str) -> bool:
+        import re
+
+        return bool(re.search(rf"^\s*def\s+{name}\b", blob, re.M))
+
+    quality = {
         "has_assets": len(assets) >= 3,
         "has_presentation": (out / "presentation.md").is_file()
         and (out / "presentation.md").stat().st_size > 100,
@@ -203,15 +228,39 @@ def _cmd_e2e(args: argparse.Namespace) -> int:
             for a in assets
         ),
         "ok_flag": bool(manifest.get("ok")),
-        "prompt_recorded": bool(manifest.get("user_prompt") or manifest.get("plan", {}).get("user_prompt")),
+        "prompt_recorded": bool(prompt),
+        "no_robot_captions": "answers «" not in cap_blob.lower(),
+        "no_empty_errors": not (manifest.get("errors") or []),
     }
-    ok = all(checks.values())
+    # Prompt-conditioned relevance
+    if "create" in prompt:
+        quality["covers_create"] = _has_def("create")
+    if "write" in prompt:
+        quality["covers_write"] = _has_def("write")
+    if "http" in prompt:
+        quality["covers_http"] = any(
+            "http" in (s or "").lower() for s in sources
+        ) or bool(re.search(r"dispatch|route|_match|_serve", blob, re.I))
+
+    # Avoid obvious noise paths dominating when ORM/http asked
+    if "orm" in prompt or "create" in prompt:
+        quality["not_all_noise"] = (
+            not all(
+                "paperformat" in (s or "").lower() or "test_" in (s or "").lower()
+                for s in sources
+            )
+            if sources
+            else False
+        )
+
+    ok = all(quality.values())
     print(
         json.dumps(
             {
                 "e2e": "PASS" if ok else "FAIL",
-                "checks": checks,
+                "checks": quality,
                 "asset_count": len(assets),
+                "sources": sources,
                 "out": str(out),
             },
             indent=2,

@@ -15,11 +15,21 @@ Snapforge is a **repo + user-prompt → visual pack** control plane: plan snippe
 
 ```text
 user prompt + repo
-    → plan (Hermes/OpenRouter JSON  |  keyword fallback)
-    → load line windows from disk
+    → intent terms (keep create/write/…; drop filler)
+    → plan (Hermes/OpenRouter JSON  |  content+symbol ranking)
+    → refine (path resolve, method windows past docstrings)
+    → rebuild slides from refined snippets
     → render PNG cards (Pillow / Silicon / Freeze)
     → presentation.md + snippets/*.md + index.html + manifest.json
+    → e2e gates (files + covers create/write/http + no robot captions)
 ```
+
+## Quality principles
+
+1. **Prompt is the product** — assets must answer the ask, not random “interesting” files.
+2. **Symbols > paths** — prefer `def create` bodies over `models/` path hits.
+3. **Implementation > docs** — windows skip license headers and pure docstrings.
+4. **Verify meaning** — e2e fails if create/write/http missing when the prompt names them.
 
 ## Stages (mirrors Luffy)
 

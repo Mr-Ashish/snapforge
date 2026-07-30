@@ -189,7 +189,8 @@ def _score_path(path: Path, root: Path) -> float:
     for kw in keywords:
         if kw in rel:
             score += 8
-    if "/test" in rel or "tests/" in rel or rel.startswith("test"):
+    parts = path.parts
+    if "tests" in parts or "test" in parts or path.name.startswith("test_"):
         score -= 15
     if "migration" in rel or "i18n" in rel:
         score -= 10
