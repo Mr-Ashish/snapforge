@@ -140,8 +140,8 @@ Or: `./scripts/run-e2e-odoo.sh`
   "sources": [
     "odoo/orm/models.py",
     "odoo/orm/models.py",
-    "addons/auth_signup/controllers/main.py",
     "odoo/service/server.py",
+    "addons/auth_signup/controllers/main.py",
     "odoo/orm/fields.py",
     "odoo/orm/registry.py",
     "odoo/orm/models.py"
@@ -154,6 +154,24 @@ Or: `./scripts/run-e2e-odoo.sh`
 - Planner: OpenRouter via Hermes path (`--hermes`); falls back if Hermes CLI missing.
 - Post-refine **CRUD coverage** still forces real `def create` / `def write` when the prompt names them — so Hermes selection cannot drop the ORM story.
 - Gallery: [showcase/e2e-odoo-hermes/index.html](showcase/e2e-odoo-hermes/index.html)
+
+### Offline card files
+
+| Card | Source |
+|------|--------|
+| `models-create.png` | `odoo/orm/models.py` |
+| `fields-textual-write.png` | `odoo/orm/fields_textual.py` |
+| `http-serve-ir-http-fallback.png` | `odoo/http.py` |
+| `fields-numeric-convert-to-write.png` | `odoo/orm/fields_numeric.py` |
+| `ir-http-get-http-authorization-bearer-token.png` | `odoo/addons/base/models/ir_http.py` |
+| `registry-delete.png` | `odoo/orm/registry.py` |
+
+### Hermes card files
+
+| Card | Source |
+|------|--------|
+| `snippet_1.png` … `snippet_6.png` | LLM-selected windows |
+| `orm-write.png` | Forced `def write` coverage from refine |
 
 ## Architecture (e2e path)
 
