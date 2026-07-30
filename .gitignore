@@ -17,6 +17,5 @@ runs/
 *.log
 .DS_Store
 node_modules/
-# intermediate e2e dirs (keep docs/showcase/e2e-odoo)
+# intermediate e2e dirs (keep docs/showcase/e2e-odoo and e2e-odoo-hermes)
 docs/showcase/e2e-odoo-offline/
-docs/showcase/e2e-odoo-hermes/

@@ -1,0 +1,201 @@
+{
+  "repo": "Mr-Ashish/odoo",
+  "theme": "dracula",
+  "user_prompt": "Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a technical conference deck with code cards",
+  "snippets": [
+    {
+      "id": "snippet_1",
+      "path": "odoo/orm/models.py",
+      "start_line": 4611,
+      "end_line": 4646,
+      "title": "create \u00b7 models.py:4611-4646",
+      "caption": "`create` in `odoo/orm/models.py` \u2014 Create new records for the model.",
+      "language": "python",
+      "kind": "card",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def create(self, vals_list: list[ValuesType]) -> Self:\n        \"\"\"Create new records for the model.\n\n        The new records are initialized using the values from the list of dicts\n        ``vals_list``, and if necessary those from :meth:`~.default_get`.\n\n        :param vals_list:\n            values for the model's fields, as a list of dictionaries::\n\n                [{'field_name': field_value, ...}, ...]\n\n            For backward compatibility, ``vals_list`` may be a dictionary.\n            It is treated as a singleton list ``[vals]``, and a single record\n            is returned.\n\n            see :meth:`~.write` for details\n\n        :return: the created records\n        :raise AccessError: if the current user is not allowed to create records of the specified model\n        :raise ValidationError: if user tries to enter invalid value for a selection field\n        :raise ValueError: if a field name specified in the create values does not exist.\n        :raise UserError: if a loop would be created in a hierarchy of objects a result of the operation\n          (such as setting an object as its own parent)\n        \"\"\"\n        assert isinstance(vals_list, (list, tuple))\n        if not vals_list:\n            return self.browse()\n\n        self = self.browse()\n        self.check_access('create')\n\n        # check access to all user-provided fields\n        field_names = OrderedSet(fname for vals in vals_list for fname in vals)\n        field_names.update(\n            field_name\n            for context_key in self.env.context",
+      "code_b": null
+    },
+    {
+      "id": "snippet_2",
+      "path": "odoo/orm/models.py",
+      "start_line": 4611,
+      "end_line": 4646,
+      "title": "create \u00b7 models.py:4611-4646",
+      "caption": "`create` in `odoo/orm/models.py` \u2014 Create new records for the model.",
+      "language": "python",
+      "kind": "card",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def create(self, vals_list: list[ValuesType]) -> Self:\n        \"\"\"Create new records for the model.\n\n        The new records are initialized using the values from the list of dicts\n        ``vals_list``, and if necessary those from :meth:`~.default_get`.\n\n        :param vals_list:\n            values for the model's fields, as a list of dictionaries::\n\n                [{'field_name': field_value, ...}, ...]\n\n            For backward compatibility, ``vals_list`` may be a dictionary.\n            It is treated as a singleton list ``[vals]``, and a single record\n            is returned.\n\n            see :meth:`~.write` for details\n\n        :return: the created records\n        :raise AccessError: if the current user is not allowed to create records of the specified model\n        :raise ValidationError: if user tries to enter invalid value for a selection field\n        :raise ValueError: if a field name specified in the create values does not exist.\n        :raise UserError: if a loop would be created in a hierarchy of objects a result of the operation\n          (such as setting an object as its own parent)\n        \"\"\"\n        assert isinstance(vals_list, (list, tuple))\n        if not vals_list:\n            return self.browse()\n\n        self = self.browse()\n        self.check_access('create')\n\n        # check access to all user-provided fields\n        field_names = OrderedSet(fname for vals in vals_list for fname in vals)\n        field_names.update(\n            field_name\n            for context_key in self.env.context",
+      "code_b": null
+    },
+    {
+      "id": "snippet_3",
+      "path": "odoo/service/server.py",
+      "start_line": 341,
+      "end_line": 346,
+      "title": "dispatch \u00b7 server.py:341-346",
+      "caption": "`dispatch` in `odoo/service/server.py` \u2014 selected for: Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a",
+      "language": "python",
+      "kind": "card",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def dispatch(self, event):\n        if isinstance(event, (FileCreatedEvent, FileModifiedEvent, FileMovedEvent)):\n            if not event.is_directory:\n                path = getattr(event, 'dest_path', '') or event.src_path\n                self.handle_file(path)\n",
+      "code_b": null
+    },
+    {
+      "id": "snippet_4",
+      "path": "addons/auth_signup/controllers/main.py",
+      "start_line": 26,
+      "end_line": 39,
+      "title": "web_login \u00b7 main.py:26-39",
+      "caption": "`web_login` in `addons/auth_signup/controllers/main.py` \u2014 selected for: Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a",
+      "language": "python",
+      "kind": "card",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def web_login(self, *args, **kw):\n        ensure_db()\n        response = super().web_login(*args, **kw)\n        response.qcontext.update(self.get_auth_signup_config())\n        if request.session.uid:\n            if request.httprequest.method == 'GET' and request.params.get('redirect'):\n                # Redirect if already logged in and redirect param is present\n                return request.redirect(request.params.get('redirect'))\n            # Add message for non-internal user account without redirect if account was just created\n            if response.location == '/web/login_successful' and kw.get('confirm_password'):\n                return request.redirect_query('/web/login_successful', query={'account_created': True})\n        return response\n\n    @http.route('/web/signup', type='http', auth='public', website=True, sitemap=False, captcha='signup', list_as_website_content=_lt(\"Sign Up\"))",
+      "code_b": null
+    },
+    {
+      "id": "snippet_5",
+      "path": "odoo/orm/fields.py",
+      "start_line": 1491,
+      "end_line": 1500,
+      "title": "create \u00b7 fields.py:1491-1500",
+      "caption": "`create` in `odoo/orm/fields.py` \u2014 Write the value of ``self`` on the given records, which have just",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def create(self, record_values: Collection[tuple[BaseModel, typing.Any]]) -> None:\n        \"\"\" Write the value of ``self`` on the given records, which have just\n        been created.\n\n        :param record_values: a list of pairs ``(record, value)``, where\n            ``value`` is in the format of method :meth:`BaseModel.write`\n        \"\"\"\n        for record, value in record_values:\n            self.write(record, value)\n",
+      "code_b": null
+    },
+    {
+      "id": "snippet_6",
+      "path": "odoo/orm/registry.py",
+      "start_line": 296,
+      "end_line": 302,
+      "title": "delete \u00b7 registry.py:296-302",
+      "caption": "`delete` in `odoo/orm/registry.py` \u2014 Delete the registry linked to a given database.",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def delete(cls, db_name: str) -> None:\n        \"\"\" Delete the registry linked to a given database. \"\"\"\n        if db_name in cls.registries:  # pylint: disable=unsupported-membership-test\n            del cls.registries[db_name]  # pylint: disable=unsupported-delete-operation\n\n    @classmethod\n    @locked",
+      "code_b": null
+    },
+    {
+      "id": "orm-write",
+      "path": "odoo/orm/models.py",
+      "start_line": 4334,
+      "end_line": 4381,
+      "title": "write \u00b7 models.py:4334-4381",
+      "caption": "`write` in `odoo/orm/models.py` \u2014 Update all records in ``self`` with the provided values.",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "    def write(self, vals: ValuesType) -> typing.Literal[True]:\n        \"\"\" Update all records in ``self`` with the provided values.\n\n        :param vals: fields to update and the value to set on them\n        :raise AccessError: if user is not allowed to modify the specified records/fields\n        :raise ValidationError: if invalid values are specified for selection fields\n        :raise UserError: if a loop would be created in a hierarchy of objects a result of the operation (such as setting an object as its own parent)\n\n        * For numeric fields (:class:`~odoo.fields.Integer`,\n          :class:`~odoo.fields.Float`) the value should be of the\n          corresponding type\n        * For :class:`~odoo.fields.Boolean`, the value should be a\n          :class:`python:bool`\n        * For :class:`~odoo.fields.Selection`, the value should match the\n          selection values (generally :class:`python:str`, sometimes\n          :class:`python:int`)\n        * For :class:`~odoo.fields.Many2one`, the value should be the\n          database identifier of the record to set\n        * The expected value of a :class:`~odoo.fields.One2many` or\n          :class:`~odoo.fields.Many2many` relational field is a list of\n          :class:`~odoo.fields.Command` that manipulate the relation the\n          implement. There are a total of 7 commands:\n          :meth:`~odoo.fields.Command.create`,\n          :meth:`~odoo.fields.Command.update`,\n          :meth:`~odoo.fields.Command.delete`,\n          :meth:`~odoo.fields.Command.unlink`,\n          :meth:`~odoo.fields.Command.link`,\n          :meth:`~odoo.fields.Command.clear`, and\n          :meth:`~odoo.fields.Command.set`.\n        * For :class:`~odoo.fields.Date` and `~odoo.fields.Datetime`,\n          the value should be either a date(time), or a string.\n\n          .. warning::\n\n            If a string is provided for Date(time) fields,\n            it must be UTC-only and formatted according to\n            :const:`odoo.tools.misc.DEFAULT_SERVER_DATE_FORMAT` and\n            :const:`odoo.tools.misc.DEFAULT_SERVER_DATETIME_FORMAT`\n\n        * Other non-relational fields use a string for value\n        \"\"\"\n        if not self:\n            return True\n\n        self.check_access('write')\n        for field_name in vals:\n            try:\n                self._check_field_access(self._fields[field_name], 'write')",
+      "code_b": null
+    }
+  ],
+  "slides": [
+    {
+      "title": "Snapforge \u00b7 Mr-Ashish/odoo",
+      "bullets": [
+        "Prompt: Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a technical conference deck with code cards",
+        "7 visual cards",
+        "Open-source renderers (Pillow / Silicon / Freeze)"
+      ],
+      "snippet_id": null
+    },
+    {
+      "title": "What we'll cover",
+      "bullets": [
+        "create \u00b7 models.py:4611-4646",
+        "create \u00b7 models.py:4611-4646",
+        "dispatch \u00b7 server.py:341-346",
+        "web_login \u00b7 main.py:26-39",
+        "create \u00b7 fields.py:1491-1500",
+        "delete \u00b7 registry.py:296-302",
+        "write \u00b7 models.py:4334-4381"
+      ],
+      "snippet_id": "snippet_1"
+    },
+    {
+      "title": "create \u00b7 models.py:4611-4646",
+      "bullets": [
+        "`create` in `odoo/orm/models.py` \u2014 Create new records for the model.",
+        "`odoo/orm/models.py` L4611\u20134646"
+      ],
+      "snippet_id": "snippet_1"
+    },
+    {
+      "title": "create \u00b7 models.py:4611-4646",
+      "bullets": [
+        "`create` in `odoo/orm/models.py` \u2014 Create new records for the model.",
+        "`odoo/orm/models.py` L4611\u20134646"
+      ],
+      "snippet_id": "snippet_2"
+    },
+    {
+      "title": "dispatch \u00b7 server.py:341-346",
+      "bullets": [
+        "`dispatch` in `odoo/service/server.py` \u2014 selected for: Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a",
+        "`odoo/service/server.py` L341\u2013346"
+      ],
+      "snippet_id": "snippet_3"
+    },
+    {
+      "title": "web_login \u00b7 main.py:26-39",
+      "bullets": [
+        "`web_login` in `addons/auth_signup/controllers/main.py` \u2014 selected for: Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a",
+        "`addons/auth_signup/controllers/main.py` L26\u201339"
+      ],
+      "snippet_id": "snippet_4"
+    },
+    {
+      "title": "create \u00b7 fields.py:1491-1500",
+      "bullets": [
+        "`create` in `odoo/orm/fields.py` \u2014 Write the value of ``self`` on the given records, which have just",
+        "`odoo/orm/fields.py` L1491\u20131500"
+      ],
+      "snippet_id": "snippet_5"
+    },
+    {
+      "title": "delete \u00b7 registry.py:296-302",
+      "bullets": [
+        "`delete` in `odoo/orm/registry.py` \u2014 Delete the registry linked to a given database.",
+        "`odoo/orm/registry.py` L296\u2013302"
+      ],
+      "snippet_id": "snippet_6"
+    },
+    {
+      "title": "write \u00b7 models.py:4334-4381",
+      "bullets": [
+        "`write` in `odoo/orm/models.py` \u2014 Update all records in ``self`` with the provided values.",
+        "`odoo/orm/models.py` L4334\u20134381"
+      ],
+      "snippet_id": "orm-write"
+    },
+    {
+      "title": "Takeaways",
+      "bullets": [
+        "Use cards in docs, social, and talks",
+        "Re-run with a sharper prompt for a different slice",
+        "Enable --hermes for LLM-planned selections"
+      ],
+      "snippet_id": null
+    }
+  ]
+}

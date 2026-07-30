@@ -92,11 +92,21 @@ user prompt + repo
   → gallery + deck + manifest
 ```
 
-## E2E (Odoo)
+## E2E (Odoo) — verified
+
+Full results: **[docs/E2E-RESULTS.md](docs/E2E-RESULTS.md)**
+
+| Run | Status | Gallery |
+|-----|--------|---------|
+| Offline planner | **PASS** (6 cards) | [docs/showcase/e2e-odoo/index.html](docs/showcase/e2e-odoo/index.html) |
+| Hermes / OpenRouter | **PASS** (7 cards) | [docs/showcase/e2e-odoo-hermes/index.html](docs/showcase/e2e-odoo-hermes/index.html) |
+
+Gates include `covers_create`, `covers_write`, `covers_http`, non-empty PNGs, presentation, and non-robot captions.
 
 ```bash
 # uses ~/Documents/experiments/odoo-luffy-e2e if present
 ./scripts/run-e2e-odoo.sh
+open docs/showcase/e2e-odoo/index.html
 ```
 
 ## Self-evolution
