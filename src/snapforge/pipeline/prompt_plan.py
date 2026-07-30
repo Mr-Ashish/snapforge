@@ -121,6 +121,13 @@ def plan_from_user_prompt(
         rel = path.relative_to(root).as_posix()
         if rel in seen:
             continue
+        # Prefer positive prompt relevance; allow fill only if we have nothing yet
+        sc = _score_against_prompt(path, root, tokens) if tokens else 1
+        if tokens and sc <= 0 and len(snippets) >= max(2, max_snippets // 2):
+            break
+        if tokens and sc <= 0 and len(snippets) > 0:
+            # skip pure noise once we have some matches
+            continue
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
