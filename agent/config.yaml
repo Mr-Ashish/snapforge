@@ -1,0 +1,15 @@
+# Hermes Agent config for Snapforge (CI / local).
+# Secrets: HERMES_HOME/.env or process env OPENROUTER_API_KEY.
+
+model:
+  provider: openrouter
+  # Override with SNAPFORGE_MODEL / OPENROUTER_MODEL
+  default: openai/gpt-4o-mini
+
+terminal:
+  backend: local
+
+display:
+  tool_progress: verbose
+
+# Memory lives under HERMES_HOME/memories

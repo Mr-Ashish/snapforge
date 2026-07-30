@@ -1,0 +1,177 @@
+{
+  "repo": "Mr-Ashish/odoo",
+  "theme": "dracula",
+  "user_prompt": "Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a technical conference deck with code cards",
+  "snippets": [
+    {
+      "id": "ir-http",
+      "path": "odoo/addons/base/models/ir_http.py",
+      "start_line": 136,
+      "end_line": 167,
+      "title": "ir_http.py:136-167",
+      "caption": "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, model, http",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "\n\nclass IrHttp(models.AbstractModel):\n    _name = 'ir.http'\n    _description = \"HTTP Routing\"\n\n    @classmethod\n    def _slugify_one(cls, value: str, max_length: int = None) -> str:\n        \"\"\" Transform a string to a slug that can be used in a url path.\n            This method will first try to do the job with python-slugify if present.\n            Otherwise, every character that is not a word character will be replaced\n            by a dash '-', collapsing duplicates and removing boundary dashes.\n            Example: ^h\u263ae$#!l(%l}o \u4f60\u597d& becomes h-e-l-l-o-\u4f60\u597d\n        \"\"\"\n        if slugify_lib:\n            # There are 2 different libraries only python-slugify is supported\n            try:\n                return slugify_lib.slugify(value, max_length=max_length)\n            except TypeError:\n                pass\n        uni = unicodedata.normalize('NFKD', value)\n\n        # Strip combining marks (so accents like '\u00e9' become 'e' instead of 'e-')\n        cleaned = ''.join(c for c in uni if unicodedata.category(c) != 'Mn')\n        # Replace all non-word chars AND underscores with a single dash\n        slug = re.sub(r'[\\W_]+', '-', cleaned).strip('-').lower()\n        slugified_str = unicodedata.normalize('NFC', slug)\n        return slugified_str[:max_length]\n\n    @classmethod\n    def _slugify(cls, value: str, max_length: int = None, path: bool = False) -> str:\n        if not path:",
+      "code_b": null
+    },
+    {
+      "id": "report-paperformat",
+      "path": "odoo/addons/base/models/report_paperformat.py",
+      "start_line": 163,
+      "end_line": 194,
+      "title": "report_paperformat.py:163-194",
+      "caption": "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model, http",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "\n\nclass ReportPaperformat(models.Model):\n    _name = 'report.paperformat'\n    _description = \"Paper Format Config\"\n\n    name = fields.Char('Name', required=True)\n    default = fields.Boolean('Default paper format?')\n    format = fields.Selection([(ps['key'], ps['description']) for ps in PAPER_SIZES], 'Paper size', default='A4', help=\"Select Proper Paper size\")\n    margin_top = fields.Float('Top Margin (mm)', default=40)\n    margin_bottom = fields.Float('Bottom Margin (mm)', default=20)\n    margin_left = fields.Float('Left Margin (mm)', default=7)\n    margin_right = fields.Float('Right Margin (mm)', default=7)\n    page_height = fields.Integer('Page height (mm)', default=False)\n    page_width = fields.Integer('Page width (mm)', default=False)\n    orientation = fields.Selection([\n        ('Landscape', 'Landscape'),\n        ('Portrait', 'Portrait')\n        ], 'Orientation', default='Landscape')\n    header_line = fields.Boolean('Display a header line', default=False)\n    header_spacing = fields.Integer('Header spacing', default=35)\n    disable_shrinking = fields.Boolean('Disable smart shrinking')\n    dpi = fields.Integer('Output DPI', required=True, default=90)\n    report_ids = fields.One2many('ir.actions.report', 'paperformat_id', 'Associated reports', help=\"Explicitly associated reports\")\n    print_page_width = fields.Float('Print page width (mm)', compute='_compute_print_page_size')\n    print_page_height = fields.Float('Print page height (mm)', compute='_compute_print_page_size')\n    css_margins = fields.Boolean('Use css margins', default=False)\n\n    @api.constrains('format')\n    def _check_format_or_page(self):\n        if self.filtered(lambda x: x.format != 'custom' and (x.page_width or x.page_height)):\n            raise ValidationError(self.env._('You can select either a format or a specific page width/height, but not both.'))",
+      "code_b": null
+    },
+    {
+      "id": "models",
+      "path": "odoo/orm/models.py",
+      "start_line": 4333,
+      "end_line": 4364,
+      "title": "models.py:4333-4364",
+      "caption": "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "\n    def write(self, vals: ValuesType) -> typing.Literal[True]:\n        \"\"\" Update all records in ``self`` with the provided values.\n\n        :param vals: fields to update and the value to set on them\n        :raise AccessError: if user is not allowed to modify the specified records/fields\n        :raise ValidationError: if invalid values are specified for selection fields\n        :raise UserError: if a loop would be created in a hierarchy of objects a result of the operation (such as setting an object as its own parent)\n\n        * For numeric fields (:class:`~odoo.fields.Integer`,\n          :class:`~odoo.fields.Float`) the value should be of the\n          corresponding type\n        * For :class:`~odoo.fields.Boolean`, the value should be a\n          :class:`python:bool`\n        * For :class:`~odoo.fields.Selection`, the value should match the\n          selection values (generally :class:`python:str`, sometimes\n          :class:`python:int`)\n        * For :class:`~odoo.fields.Many2one`, the value should be the\n          database identifier of the record to set\n        * The expected value of a :class:`~odoo.fields.One2many` or\n          :class:`~odoo.fields.Many2many` relational field is a list of\n          :class:`~odoo.fields.Command` that manipulate the relation the\n          implement. There are a total of 7 commands:\n          :meth:`~odoo.fields.Command.create`,\n          :meth:`~odoo.fields.Command.update`,\n          :meth:`~odoo.fields.Command.delete`,\n          :meth:`~odoo.fields.Command.unlink`,\n          :meth:`~odoo.fields.Command.link`,\n          :meth:`~odoo.fields.Command.clear`, and\n          :meth:`~odoo.fields.Command.set`.\n        * For :class:`~odoo.fields.Date` and `~odoo.fields.Datetime`,\n          the value should be either a date(time), or a string.",
+      "code_b": null
+    },
+    {
+      "id": "model-classes",
+      "path": "odoo/orm/model_classes.py",
+      "start_line": 140,
+      "end_line": 171,
+      "title": "model_classes.py:140-171",
+      "caption": "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "\n\ndef is_model_definition(cls: type) -> bool:\n    \"\"\" Return whether ``cls`` is a model definition class. \"\"\"\n    return isinstance(cls, models.MetaModel) and getattr(cls, 'pool', None) is None\n\n\ndef is_model_class(cls: type) -> bool:\n    \"\"\" Return whether ``cls`` is a model registry class. \"\"\"\n    return getattr(cls, 'pool', None) is not None\n\n\ndef add_to_registry(registry: Registry, model_def: type[BaseModel]) -> type[BaseModel]:\n    \"\"\" Add a model definition to the given registry, and return its\n    corresponding model class.  This function creates or extends a model class\n    for the given model definition.\n    \"\"\"\n    assert is_model_definition(model_def)\n\n    if hasattr(model_def, '_constraints'):\n        _logger.warning(\"Model attribute '_constraints' is no longer supported, \"\n                        \"please use @api.constrains on methods instead.\")\n    if hasattr(model_def, '_sql_constraints'):\n        _logger.warning(\"Model attribute '_sql_constraints' is no longer supported, \"\n                        \"please define models.Constraint on the model.\")\n\n    # all models except 'base' implicitly inherit from 'base'\n    name = model_def._name\n    parent_names = list(model_def._inherit)\n    if name != 'base':\n        parent_names.append('base')\n",
+      "code_b": null
+    },
+    {
+      "id": "models-transient",
+      "path": "odoo/orm/models_transient.py",
+      "start_line": 8,
+      "end_line": 39,
+      "title": "models_transient.py:8-39",
+      "caption": "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "\n\nclass TransientModel(Model):\n    \"\"\" Model super-class for transient records, meant to be temporarily\n    persistent, and regularly vacuum-cleaned.\n\n    A TransientModel has a simplified access rights management, all users can\n    create new records, and may only access the records they created. The\n    superuser has unrestricted access to all TransientModel records.\n    \"\"\"\n    _auto: bool = True          # automatically create database backend\n    _register: bool = False     # not visible in ORM registry, meant to be python-inherited only\n    _abstract = False           # not abstract\n    _transient = True           # transient\n\n    # default values for _transient_vacuum()\n    _transient_max_count = lazy_classproperty(lambda _: int(config.get('osv_memory_count_limit')))\n    \"maximum number of transient records, unlimited if ``0``\"\n    _transient_max_hours = lazy_classproperty(lambda _: float(config.get('transient_age_limit')))\n    \"maximum idle lifetime (in hours), unlimited if ``0``\"\n\n    @api.autovacuum\n    def _transient_vacuum(self):\n        \"\"\"Clean the transient records.\n\n        This unlinks old records from the transient model tables whenever the\n        :attr:`_transient_max_count` or :attr:`_transient_max_hours` conditions\n        (if any) are reached.\n\n        Actual cleaning will happen only once every 5 minutes. This means this\n        method can be called frequently (e.g. whenever a new record is created).\n",
+      "code_b": null
+    },
+    {
+      "id": "models-2",
+      "path": "odoo/addons/test_http/models.py",
+      "start_line": 8,
+      "end_line": 39,
+      "title": "models.py:8-39",
+      "caption": "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, model, http",
+      "language": "python",
+      "kind": "explain",
+      "path_b": null,
+      "start_line_b": null,
+      "end_line_b": null,
+      "code": "\n\nclass Test_HttpStargate(models.Model):\n    _name = 'test_http.stargate'\n    _description = 'Stargate'\n    _inherit = ['mail.thread', 'mail.activity.mixin']\n\n    name = fields.Char(required=True, store=True, compute='_compute_name', readonly=False)\n    address = fields.Char(required=True)\n    sgc_designation = fields.Char(store=True, compute='_compute_sgc_designation')\n    galaxy_id = fields.Many2one('test_http.galaxy', required=True)\n    has_galaxy_crystal = fields.Boolean(store=True, compute='_compute_has_galaxy_crystal', readonly=False)\n    glyph_attach = fields.Image(attachment=True)\n    glyph_inline = fields.Image(attachment=False)\n    glyph_related = fields.Image('Glyph 128', related='glyph_attach', max_width=128, max_height=128, store=True)\n    glyph_compute = fields.Image(compute='_compute_glyph_compute')\n    galaxy_picture = fields.Image(related='galaxy_id.picture', attachment=True, store=False)\n    availability = fields.Float(default=0.99, aggregator=\"avg\")\n    last_use_date = fields.Date()\n\n    _address_length = models.Constraint(\n        'CHECK(LENGTH(address) = 6)',\n        \"Local addresses have 6 glyphs\",\n    )\n\n    @api.depends('galaxy_id')\n    def _compute_has_galaxy_crystal(self):\n        milky_way = self.env.ref('test_http.milky_way')\n        for gate in self:\n            gate.has_galaxy_crystal = gate.galaxy_id == milky_way\n\n    @api.depends('sgc_designation')",
+      "code_b": null
+    }
+  ],
+  "slides": [
+    {
+      "title": "Snapforge \u00b7 Mr-Ashish/odoo",
+      "bullets": [
+        "Prompt: Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a technical conference deck with code cards",
+        "6 visual cards",
+        "Open-source renderers (Pillow / Silicon / Freeze)"
+      ],
+      "snippet_id": null
+    },
+    {
+      "title": "What we'll cover",
+      "bullets": [
+        "ir_http.py:1-28",
+        "report_paperformat.py:1-28",
+        "models.py:1-28",
+        "model_classes.py:1-28",
+        "models_transient.py:1-28",
+        "models.py:1-28"
+      ],
+      "snippet_id": "ir-http"
+    },
+    {
+      "title": "ir_http.py:1-28",
+      "bullets": [
+        "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, model, http",
+        "`odoo/addons/base/models/ir_http.py` L1\u201328"
+      ],
+      "snippet_id": "ir-http"
+    },
+    {
+      "title": "report_paperformat.py:1-28",
+      "bullets": [
+        "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model, http",
+        "`odoo/addons/base/models/report_paperformat.py` L1\u201328"
+      ],
+      "snippet_id": "report-paperformat"
+    },
+    {
+      "title": "models.py:1-28",
+      "bullets": [
+        "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model",
+        "`odoo/orm/models.py` L1\u201328"
+      ],
+      "snippet_id": "models"
+    },
+    {
+      "title": "model_classes.py:1-28",
+      "bullets": [
+        "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model",
+        "`odoo/orm/model_classes.py` L1\u201328"
+      ],
+      "snippet_id": "model-classes"
+    },
+    {
+      "title": "models_transient.py:1-28",
+      "bullets": [
+        "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, orm, model",
+        "`odoo/orm/models_transient.py` L1\u201328"
+      ],
+      "snippet_id": "models-transient"
+    },
+    {
+      "title": "models.py:1-28",
+      "bullets": [
+        "Answers \u00abExplain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a\u00bb \u2014 focus: odoo, model, http",
+        "`odoo/addons/test_http/models.py` L1\u201328"
+      ],
+      "snippet_id": "models-2"
+    },
+    {
+      "title": "Takeaways",
+      "bullets": [
+        "Use cards in docs, social, and talks",
+        "Re-run with a sharper prompt for a different slice",
+        "Enable --hermes for LLM-planned selections"
+      ],
+      "snippet_id": null
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.snapforge-out/
+.snapforge-hermes-home/
+.hermes-home/
+output/
+runs/
+*.log
+.DS_Store
+node_modules/
+# intermediate e2e dirs (keep docs/showcase/e2e-odoo)
+docs/showcase/e2e-odoo-offline/
+docs/showcase/e2e-odoo-hermes/

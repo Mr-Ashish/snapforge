@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install -U pip
+          pip install -e ".[dev]"
+      - name: Pytest
+        run: pytest -q
+      - name: Mini e2e
+        run: |
+          mkdir -p /tmp/mini/pkg
+          printf 'class Model:\n    def create(self, v):\n        return v\n' > /tmp/mini/pkg/orm.py
+          printf 'def dispatch(req):\n    return 200\n' > /tmp/mini/pkg/http.py
+          echo '# mini' > /tmp/mini/README.md
+          python -m snapforge.cli e2e /tmp/mini \
+            -p "ORM create and HTTP dispatch cards" \
+            -o /tmp/snapforge-mini-out \
+            --renderer pillow \
+            --max-snippets 4
