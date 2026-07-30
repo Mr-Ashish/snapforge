@@ -49,6 +49,147 @@ python -m snapforge.cli build /path/to/odoo \
   --hermes
 ```
 
+## Examples
+
+All examples assume:
+
+```bash
+cd snapforge
+source .venv/bin/activate
+export PYTHONPATH=src   # if not installed editable
+```
+
+### 1. Conference talk deck (Odoo ORM + HTTP)
+
+Turn a monorepo slice into a presenterm deck + PNG cards for a talk.
+
+```bash
+python -m snapforge.cli build /path/to/odoo \
+  -p "Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a technical conference deck with code cards" \
+  -o out/odoo-talk \
+  --theme dracula \
+  --max-snippets 6
+
+open out/odoo-talk/index.html
+# slides: out/odoo-talk/presentation.md
+# cards:  out/odoo-talk/cards/*.png
+```
+
+**Live showcase from this prompt:**
+
+| Pack | Gallery |
+|------|---------|
+| Offline planner | [docs/showcase/e2e-odoo/index.html](docs/showcase/e2e-odoo/index.html) |
+| Hermes planner | [docs/showcase/e2e-odoo-hermes/index.html](docs/showcase/e2e-odoo-hermes/index.html) |
+
+Sample cards (offline run):
+
+| Card | Source |
+|------|--------|
+| ![create](docs/showcase/e2e-odoo/cards/models-create.png) | `odoo/orm/models.py` — `create` |
+| ![http](docs/showcase/e2e-odoo/cards/http-serve-ir-http-fallback.png) | `odoo/http.py` — request entry |
+
+### 2. Social / LinkedIn code cards
+
+Short, high-signal visuals for a post (no Hermes required).
+
+```bash
+python -m snapforge.cli build /path/to/your-repo \
+  -p "Social cards: public API client auth and retry loop" \
+  -o out/social \
+  --theme monokai \
+  --max-snippets 4
+
+# share out/social/cards/*.png
+ls -la out/social/cards/
+```
+
+### 3. Plan only (inspect selection before render)
+
+```bash
+python -m snapforge.cli plan /path/to/odoo \
+  -p "Module loading and registry for onboarding docs" \
+  -o plan.json \
+  --max-snippets 5
+
+cat plan.json | head -80
+```
+
+Then render that plan:
+
+```bash
+python -m snapforge.cli build /path/to/odoo \
+  --plan plan.json \
+  -o out/from-plan
+```
+
+### 4. One-off card from a single file
+
+```bash
+python -m snapforge.cli render \
+  -f /path/to/odoo/odoo/orm/models.py \
+  -o out/one-card.png \
+  --title "models.py" \
+  --caption "ORM core model surface" \
+  --language python \
+  --theme dracula \
+  --renderer pillow
+```
+
+### 5. Hermes-planned pack (smarter file picks)
+
+```bash
+# .env must contain OPENROUTER_API_KEY
+# optional: ./scripts/install-hermes.sh
+
+python -m snapforge.cli build /path/to/odoo \
+  -p "Deep dive: write() path, field convert, and registry" \
+  -o out/hermes-pack \
+  --hermes \
+  --max-snippets 6
+
+open out/hermes-pack/index.html
+```
+
+### 6. End-to-end verify (CI-style gates)
+
+Fails unless create/write/http coverage and non-empty PNGs match the prompt.
+
+```bash
+python -m snapforge.cli e2e /path/to/odoo \
+  -p "Explain the Odoo ORM model lifecycle (create/write) and HTTP request entry for a technical conference deck with code cards" \
+  -o out/e2e \
+  --renderer pillow \
+  --max-snippets 6
+
+# exit 0 only when all quality gates pass
+```
+
+### 7. Shell orchestrator (same as Luffy-style scripts)
+
+```bash
+./scripts/run-snapforge.sh \
+  -r /path/to/odoo \
+  -p "Onboarding deck: registry, fields, and HTTP routing" \
+  -o out/onboarding
+
+# with LLM planning:
+SNAPFORGE_HERMES=1 ./scripts/run-snapforge.sh \
+  -r /path/to/odoo \
+  -p "Compare create vs write for a blog post" \
+  -o out/compare
+```
+
+### Prompt ideas
+
+| Goal | Example `-p` |
+|------|----------------|
+| Talk | `"Conference deck: request lifecycle from WSGI to controller"` |
+| Onboarding | `"New hire pack: how models register and load"` |
+| Social | `"3 cards: auth middleware and rate limiting"` |
+| Diff story | `"Before/after: refactor of the payment webhook handler"` |
+| Docs | `"README visuals for the public Python client"` |
+
 ## CLI
 
 | Command | Purpose |
@@ -58,6 +199,11 @@ python -m snapforge.cli build /path/to/odoo \
 | `snapforge render -f file.py -o out.png` | One-off card |
 | `snapforge tools` | Which renderers are installed |
 | `snapforge e2e REPO -p "…"` | Build + hard verification |
+
+```bash
+python -m snapforge.cli tools
+python -m snapforge.cli build --help
+```
 
 ## Outputs
 
